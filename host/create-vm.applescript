@@ -25,6 +25,7 @@ on run argv
                 uefi:true, ¬
                 cpu cores:vmCPU, ¬
                 memory:vmMemory, ¬
+                displays:{{hardware:"virtio-gpu-pci"}}, ¬
                 drives:{¬
                     {removable:true, source:isoFile}, ¬
                     {guest size:vmDisk} ¬
