@@ -28,7 +28,16 @@ on run argv
                 displays:{{hardware:"virtio-gpu-pci"}}, ¬
                 drives:{¬
                     {removable:true, source:isoFile}, ¬
-                    {guest size:vmDisk} ¬
+                    {interface:VirtIO, guest size:vmDisk} ¬
+                }, ¬
+                network interfaces:{¬
+                    {mode:emulated, ¬
+                        port forwards:{¬
+                            {host address:"127.0.0.1", ¬
+                                host port:2222, ¬
+                                guest port:22} ¬
+                        } ¬
+                    } ¬
                 } ¬
             } ¬
         }
