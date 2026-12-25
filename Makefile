@@ -123,3 +123,17 @@ clean:
 .PHONY: eject
 eject:
 	osascript host/eject-iso.applescript "$(VM_NAME)"
+
+SSH_PORT ?= 2222
+VM_HOSTNAME ?= $(VM_NAME)
+VM_USERNAME ?= thara
+GITHUB_USERNAME ?= thara
+
+.PHONY: install
+install:
+	bash host/install.sh \
+		"$(VM_NAME)" \
+		"$(SSH_PORT)" \
+		"$(VM_HOSTNAME)" \
+		"$(VM_USERNAME)" \
+		"$(GITHUB_USERNAME)"
