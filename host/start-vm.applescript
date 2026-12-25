@@ -1,8 +1,8 @@
 on run argv
-    set vmID to item 1 of argv
+    set vmName to item 1 of argv
 
     tell application "UTM"
-        set vm to virtual machine id vmID
+        set vm to virtual machine named vmName
 
         if status of vm is stopped then
             start vm

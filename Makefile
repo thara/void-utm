@@ -79,14 +79,10 @@ create: download
 	echo "VM created: $(VM_NAME) ($$vm_id)"
 
 start:
-	@test -s "$(VM_ID_FILE)"
-	@osascript host/start-vm.applescript \
-		"$$(cat "$(VM_ID_FILE)")"
+	@osascript host/start-vm.applescript "$(VM_NAME)"
 
 stop:
-	@test -s "$(VM_ID_FILE)"
-	@osascript host/stop-vm.applescript \
-		"$$(cat "$(VM_ID_FILE)")"
+	@osascript host/stop-vm.applescript "$(VM_NAME)"
 
 status:
 	@if [ -s "$(VM_ID_FILE)" ]; then \
