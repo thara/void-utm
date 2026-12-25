@@ -2,7 +2,6 @@ SHELL := /bin/sh
 .DEFAULT_GOAL := help
 
 CACHE_DIR := .cache
-STATE_DIR := .state
 
 ISO_PATH  ?= $(CACHE_DIR)/void-live-aarch64.iso
 
@@ -55,28 +54,16 @@ VM_CPU        ?= 4
 VM_MEMORY_MIB ?= 4096
 VM_DISK_MIB   ?= 32768
 
-VM_ID_FILE := $(STATE_DIR)/vm-id
+SSH_PORT ?= 2222
 
 create: download
-	@set -eu; \
-	if [ -e "$(VM_ID_FILE)" ]; then \
-		echo "VM state already exists: $(VM_ID_FILE)"; \
-		exit 1; \
-	fi; \
-	if [ ! -f "$(ISO_PATH)" ]; then \
-		echo "ISO not found: $(ISO_PATH)"; \
-		exit 1; \
-	fi; \
-	mkdir -p "$(STATE_DIR)"; \
-	vm_id=$$(osascript host/create-vm.applescript \
+	@osascript host/create-vm.applescript \
 		"$(VM_NAME)" \
 		"$(abspath $(ISO_PATH))" \
 		"$(VM_CPU)" \
 		"$(VM_MEMORY_MIB)" \
-		"$(VM_DISK_MIB)"); \
-	test -n "$$vm_id"; \
-	printf '%s\n' "$$vm_id" > "$(VM_ID_FILE)"; \
-	echo "VM created: $(VM_NAME) ($$vm_id)"
+		"$(VM_DISK_MIB)" \
+		"$(SSH_PORT)"
 
 start:
 	@osascript host/start-vm.applescript "$(VM_NAME)"
@@ -85,42 +72,26 @@ stop:
 	@osascript host/stop-vm.applescript "$(VM_NAME)"
 
 status:
-	@if [ -s "$(VM_ID_FILE)" ]; then \
-		osascript host/status-vm.applescript \
-			"$$(cat "$(VM_ID_FILE)")"; \
-	else \
-		echo "absent (local state)"; \
-	fi
+	@osascript host/status-vm.applescript "$(VM_NAME)"
 
 destroy:
 	@set -eu; \
-	if [ ! -s "$(VM_ID_FILE)" ]; then \
-		echo "No managed VM found"; \
-		exit 1; \
-	fi; \
-	vm_id=$$(cat "$(VM_ID_FILE)"); \
-	printf 'Delete VM %s and all its data? [y/N] ' "$$vm_id"; \
+	printf 'Delete VM %s and all its data? [y/N] ' "$(VM_NAME)"; \
 	read -r answer; \
 	case "$$answer" in \
 		y|Y|yes|YES) ;; \
 		*) echo "Aborted"; exit 1 ;; \
 	esac; \
-	osascript host/destroy-vm.applescript "$$vm_id"; \
-	rm -f "$(VM_ID_FILE)"; \
+	osascript host/destroy-vm.applescript "$(VM_NAME)"; \
 	echo "VM destroyed"
 
 clean:
-	@if [ -e "$(VM_ID_FILE)" ]; then \
-		echo "Destroy the VM before cleaning its ISO cache"; \
-		exit 1; \
-	fi
 	@rm -rf "$(CACHE_DIR)"
 
 .PHONY: eject
 eject:
 	osascript host/eject-iso.applescript "$(VM_NAME)"
 
-SSH_PORT ?= 2222
 VM_HOSTNAME ?= $(VM_NAME)
 VM_USERNAME ?= thara
 GITHUB_USERNAME ?= thara

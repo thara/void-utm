@@ -1,6 +1,6 @@
 on run argv
-    if (count of argv) is not 5 then
-        error "Usage: create-vm.applescript <name> <iso> <cpu> <memory-mib> <disk-mib>"
+    if (count of argv) is not 6 then
+        error "Usage: create-vm.applescript <name> <iso> <cpu> <memory-mib> <disk-mib> <ssh-port>"
     end if
 
     set vmName to item 1 of argv
@@ -8,12 +8,13 @@ on run argv
     set vmCPU to (item 3 of argv) as integer
     set vmMemory to (item 4 of argv) as integer
     set vmDisk to (item 5 of argv) as integer
+    set sshPort to (item 6 of argv) as integer
 
     set isoFile to (POSIX file isoPath) as alias
 
     tell application "UTM"
         if vmName is in (name of every virtual machine) then
-            error "VM already exists: " & vmName
+            return "VM already exists: " & vmName
         end if
 
         set vm to make new virtual machine with properties {¬
@@ -34,7 +35,7 @@ on run argv
                     {mode:emulated, ¬
                         port forwards:{¬
                             {host address:"127.0.0.1", ¬
-                                host port:2222, ¬
+                                host port:sshPort, ¬
                                 guest port:22} ¬
                         } ¬
                     } ¬
@@ -42,6 +43,6 @@ on run argv
             } ¬
         }
 
-        return id of vm
+        return "VM created: " & vmName
     end tell
 end run
