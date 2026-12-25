@@ -120,3 +120,6 @@ clean:
 	fi
 	@rm -rf "$(CACHE_DIR)"
 
+.PHONY: eject
+eject:
+	osascript host/eject-iso.applescript "$(VM_NAME)"
