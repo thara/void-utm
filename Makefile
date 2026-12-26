@@ -18,6 +18,7 @@ help:
 	@echo "  destroy   Delete the VM and its data"
 	@echo "  clean     Remove cached files"
 	@echo "  up        Create, start and install the VM"
+	@echo "  provision Install and configure the development environment"
 
 VOID_RELEASE ?= 20250202
 VOID_MIRROR  ?= https://repo-default.voidlinux.org/live/current
@@ -111,3 +112,12 @@ up:
 	$(MAKE) create
 	$(MAKE) start
 	$(MAKE) install
+
+.PHONY: ssh
+ssh:
+	ssh -p "$(SSH_PORT)" "$(VM_USERNAME)@127.0.0.1"
+
+.PHONY: provision
+provision:
+	scp -P "$(SSH_PORT)" guest/provision.sh "$(VM_USERNAME)@127.0.0.1:/tmp/provision.sh"
+	ssh -t -p "$(SSH_PORT)" "$(VM_USERNAME)@127.0.0.1" 'bash /tmp/provision.sh && rm /tmp/provision.sh'
