@@ -17,6 +17,7 @@ help:
 	@echo "  status    Show the VM status"
 	@echo "  destroy   Delete the VM and its data"
 	@echo "  clean     Remove cached files"
+	@echo "  up        Create, start and install the VM"
 
 VOID_RELEASE ?= 20250202
 VOID_MIRROR  ?= https://repo-default.voidlinux.org/live/current
@@ -104,3 +105,9 @@ install:
 		"$(VM_HOSTNAME)" \
 		"$(VM_USERNAME)" \
 		"$(GITHUB_USERNAME)"
+
+.PHONY: up
+up:
+	$(MAKE) create
+	$(MAKE) start
+	$(MAKE) install
