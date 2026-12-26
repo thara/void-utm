@@ -4,73 +4,105 @@ A tool for creating reproducible Void Linux (aarch64 / glibc) virtual machines i
 
 Ultimately, the goal is to enable the entire process—from a clean environment to VM creation, OS installation, establishing an SSH connection, and setting up the development environment—to be executed via a Makefile.
 
-> At present, functionality has been verified up to the creation and startup of the VM. The installation of Void Linux and SSH connectivity have not yet been implemented or verified.
+> At present, the end-to-end workflow up to VM creation, Live ISO boot, Void Linux installation onto the virtual disk, ISO ejection, and key-based SSH login verification (`make up`) is implemented. Provisioning (`make provision`) and convenience targets (`make ssh`, `make console`) are not yet implemented.
 
 ## Prerequisites
 
 - Apple Silicon Mac
 - [UTM](https://mac.getutm.app/) (Allow operations via AppleScript)
-- make, curl, shasum, osascript
+- `make`, `bash`, `curl`, `shasum`, `osascript`, `ssh`, `scp`, `ssh-keygen`, `nc`
+- A GitHub account with at least one SSH public key registered (and the matching private key available locally for post-install SSH verification)
 
 ## Quick start
+
+Create a VM, boot from the Live ISO, install Void Linux onto the virtual disk, eject the ISO, and verify SSH access in a single command:
+
+```sh
+make up \
+    VM_USERNAME=youruser \
+    GITHUB_USERNAME=yourgithubuser
+```
+
+To customize VM settings:
+
+```sh
+make up \
+    VM_NAME=void-dev \
+    VM_CPU=8 \
+    VM_MEMORY_MIB=8192 \
+    VM_DISK_MIB=65536 \
+    SSH_PORT=2223 \
+    VM_HOSTNAME=void-dev \
+    VM_USERNAME=youruser \
+    GITHUB_USERNAME=yourgithubuser
+```
+
+Since `make up` runs `make create` (which depends on `make download`), `make start`, and `make install` in order, the ISO is fetched and verified automatically if it is not already cached.
+
+You can also run each step individually:
 
 ```sh
 make download
 make create
 make start
+make install VM_USERNAME=youruser GITHUB_USERNAME=yourgithubuser
 ```
 
-To change VM settings:
+During `make install` (or `make up`), you will be prompted interactively to:
+
+1. Authenticate to the Live ISO over SSH as `anon` (default password: `voidlinux`) and confirm `sudo`
+2. Confirm disk partitioning and formatting by typing `ERASE /dev/vda`
+3. Set the `root` password and the new user password
+4. Review and approve the SSH public key fingerprints fetched from `https://github.com/<GITHUB_USERNAME>.keys`
+
+Once installation finishes, the host script shuts down the Live VM, ejects the Live ISO, starts the VM from the virtual disk, and verifies key-based SSH login. You can then connect via SSH:
 
 ```sh
-make create \
-    VM_NAME=void-dev \
-    VM_CPU=8 \
-    VM_MEMORY_MIB=8192 \
-    VM_DISK_MIB=65536
-
-make start
+ssh -p 2222 youruser@127.0.0.1
 ```
-
-Since `make create` depends on `make download`, it will automatically fetch the ISO if it is not already present.
-
-At this stage, the OS will not be installed on the virtual disk when the VM is started.   
-Verify that the system boots from the Live ISO, then proceed with the setup as described later.
 
 ## Commands
 
-| Command          | Description                                   | Status               |
-| ---------------- | --------------------------------------------- | -------------------- |
-| `make download`  | Download ISO and perform SHA-256 verification | Implemented          |
-| `make create`    | Create VM and save UUID                       | Verified             |
-| `make start`     | Start VM                                      | Verified             |
-| `make stop`      | Stop VM                                       | Planned (unverified) |
-| `make status`    | Check VM status                               | Planned (unverified) |
-| `make destroy`   | Delete VM and data                            | Planned (unverified) |
-| `make clean`     | Remove ISO cache                              | Planned (unverified) |
-| `make console`   | Connect to guest console                      | TODO                 |
-| `make install`   | Install OS onto virtual disk                  | TODO                 |
-| `make ssh`       | SSH into installed OS                         | TODO                 |
-| `make provision` | Set up development environment                | TODO                 |
+| Command          | Description                                                        | Status      |
+| ---------------- | ------------------------------------------------------------------ | ----------- |
+| `make up`        | Create VM, start it, and install Void Linux                        | Implemented |
+| `make download`  | Download ISO and perform SHA-256 verification                      | Implemented |
+| `make create`    | Create VM with VirtIO display, disk, ISO, and SSH port forwarding  | Implemented |
+| `make start`     | Start VM                                                           | Implemented |
+| `make stop`      | Stop VM                                                            | Implemented |
+| `make status`    | Check VM status                                                    | Implemented |
+| `make eject`     | Eject removable ISO drive from a stopped VM                        | Implemented |
+| `make install`   | Install Void Linux onto the virtual disk, eject ISO, and test SSH  | Implemented |
+| `make destroy`   | Delete a stopped VM and its data                                   | Implemented |
+| `make clean`     | Remove ISO cache                                                   | Implemented |
+| `make console`   | Connect to guest console                                           | TODO        |
+| `make ssh`       | SSH into installed OS                                              | TODO        |
+| `make provision` | Set up development environment                                     | TODO        |
 
 ## Configuration
 
-| Variable        | Default                        |
-| --------------- | ------------------------------ |
-| `VM_NAME`       | `void-linux`                   |
-| `VM_CPU`        | `4`                            |
-| `VM_MEMORY_MIB` | `4096`                         |
-| `VM_DISK_MIB`   | `32768`                        |
-| `VOID_RELEASE`  | `20250202`                     |
-| `ISO_PATH`      | `.cache/void-live-aarch64.iso` |
+| Variable          | Default                                               |
+| ----------------- | ----------------------------------------------------- |
+| `VM_NAME`         | `void-linux`                                          |
+| `VM_CPU`          | `4`                                                   |
+| `VM_MEMORY_MIB`   | `4096`                                                |
+| `VM_DISK_MIB`     | `32768`                                               |
+| `SSH_PORT`        | `2222`                                                |
+| `VM_HOSTNAME`     | `$(VM_NAME)`                                          |
+| `VM_USERNAME`     | `thara`                                               |
+| `GITHUB_USERNAME` | `thara`                                               |
+| `VOID_RELEASE`    | `20250202`                                            |
+| `VOID_MIRROR`     | `https://repo-default.voidlinux.org/live/current`     |
+| `VOID_ISO_SHA256` | `29516e4c...9cc1a79` (pinned in `Makefile`)           |
+| `ISO_PATH`        | `.cache/void-live-aarch64.iso`                        |
 
-The setup assumes a VM running on ARM64 using QEMU + HVF and UEFI, with Void Linux (aarch64, glibc base) as the guest OS. 
+The setup creates an ARM64 (`aarch64`) VM using QEMU + HVF and UEFI, with a VirtIO GPU display (`virtio-gpu-pci`), a VirtIO system disk, and emulated networking forwarding `127.0.0.1:$(SSH_PORT)` to guest port `22`. The guest OS is Void Linux (`aarch64`, glibc base) configured with `Asia/Tokyo` timezone and `en_US.UTF-8` locale.
 
-A GUI is not required.
+A GUI desktop environment is not installed.
 
 ## Repository layout
 
-A structure that includes existing implementation proposals as well as files planned for future addition.
+A structure that includes the current implementation as well as files planned for future addition.
 
 ```text
 .
@@ -83,22 +115,22 @@ A structure that includes existing implementation proposals as well as files pla
 │   ├── stop-vm.applescript
 │   ├── status-vm.applescript
 │   ├── destroy-vm.applescript
+│   ├── eject-iso.applescript
+│   ├── install.sh
 │   ├── console.sh              # TODO
-│   ├── install.sh              # TODO
 │   └── ssh.sh                  # TODO
 ├── guest/
-│   ├── install.sh              # TODO
+│   ├── install.sh
+│   ├── configure.sh
 │   └── provision.sh            # TODO
 ├── config/
 │   ├── packages.txt            # TODO
 │   └── services.txt            # TODO
-├── .cache/                     # ignored
-│   └── void-live-aarch64.iso
-└── .state/                     # ignored
-    └── vm-id
+└── .cache/                     # ignored
+    └── void-live-aarch64.iso
 ```
 
-Do not include `.cache/`, `.state/`, or private keys in Git. 
+Do not include `.cache/`, `.state/`, or private keys in Git.
 
 Keep the OS installation separate from the configuration of the user environment.
 
@@ -107,63 +139,50 @@ Keep the OS installation separate from the configuration of the user environment
 ### 1. VM lifecycle
 
 - [x] Download ISO and verify using a fixed SHA-256 hash
-- [x] Create VM using UTM AppleScript
-- [x] Save VM UUID to local state
-- [x] Start VM
-- [ ] Verify `status`, `stop`, `destroy`, and `clean` commands
-- [ ] Handle scenarios involving VMs with duplicate names, stale state, or failures to save state after VM creation
+- [x] Create VM using UTM AppleScript (with VirtIO display and SSH port forwarding)
+- [x] Identify VMs by name (`VM_NAME`) and skip creation if a VM with the same name already exists
+- [x] Implement `start`, `stop`, `status`, `eject`, `destroy`, and `clean` commands
+- [x] Orchestrate full creation and installation via `make up`
 - [ ] Automate console connection
 
-### 2. Live ISO boot (TODO)
+### 2. Live ISO boot
 
-- [ ] Verify that the GRUB menu and the Live Linux login screen appear in UTM
-- [ ] Add a display or serial console to the VM configuration if necessary
-- [ ] Log in to the Live environment
-- [ ] Verify ARM64, UEFI, virtual disk, and network functionality
+- [x] Add VirtIO display hardware (`virtio-gpu-pci`) to the VM configuration
+- [x] Expose Live ISO SSH via localhost port forwarding (`127.0.0.1:$(SSH_PORT) -> 22`)
+- [x] Validate ARM64, UEFI, Live ISO environment, and VirtIO disk in `guest/install.sh`
 
+The default credentials for the Live ISO are `anon` / `voidlinux` (used by `host/install.sh` over SSH) and `root` / `voidlinux` (console).
 
-The default credentials for the Live ISO are `root` / `voidlinux`. 
-
-This password is not carried over to the user account created after installation.
-
-Run the following commands within the guest system.
-
-```sh
-uname -m
-ls /sys/firmware/efi
-lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS
-ip addr
-ip route
-```
-
-Since the name of a virtual disk may vary depending on the UTM device configuration, do not hardcode values ​​such as `/dev/vda`.
+These passwords are not carried over to the installed system.
 
 ### 3. OS installation
 
-Since the aarch64 version of the Live ISO does not support `void-installer`, follow the official chroot installation procedure.
+Since the aarch64 version of the Live ISO does not support `void-installer`, installation follows the official chroot installation procedure via `guest/install.sh` and `guest/configure.sh`.
 
-- [ ] Successfully complete an installation manually
-- [ ] Verify the size, type, and mount status of the target disk
-- [ ] Create a GPT, an EFI System Partition (FAT32, 1 GiB), and a root partition (ext4)
-- [ ] Mount the partitions to `/mnt` and `/mnt/boot/efi`
-- [ ] Import trusted XBPS keys, then install `base-system` and `linux`
-- [ ] Generate an `fstab` file using UUIDs
-- [ ] Configure the hostname, locale, timezone, and user account within the chroot environment
-- [ ] Enable DHCP and SSH services
-- [ ] Install `grub-arm64-efi`, and configure UEFI booting and `initramfs`
-- [ ] Remove the ISO and verify that the system boots from the virtual disk
-- [ ] Consolidate the steps into `guest/install.sh` and establish a method to execute it from the host side
+- [x] Verify the target disk is whole, writable, unmounted, at least 8 GiB, and has no existing partitions or signatures
+- [x] Create a GPT, an EFI System Partition (FAT32, 1 GiB), and a root partition (ext4)
+- [x] Mount the partitions to `/mnt` and `/mnt/boot/efi`
+- [x] Import trusted XBPS keys, then install `base-system` and `linux`
+- [x] Generate an `fstab` file using UUIDs (`xgenfstab -U`)
+- [x] Configure hostname, locale (`en_US.UTF-8`), timezone (`Asia/Tokyo`), `root` password, and a `wheel`/`sudo` user account within `xchroot`
+- [x] Install `grub-arm64-efi`, `dhcpcd`, `openssh`, `sudo`, `vim`, `curl`, and `ca-certificates`
+- [x] Enable `dhcpcd` and `sshd` runit services
+- [x] Install GRUB for `arm64-efi` and regenerate initramfs (`xbps-reconfigure -fa`)
+- [x] Eject the ISO (`host/eject-iso.applescript`) and boot from the virtual disk
+- [x] Automate execution from the host side (`host/install.sh`, `make install`, `make up`)
+- [ ] Make timezone/locale configurable and avoid hardcoding `/dev/vda` in `host/install.sh`
 
-Disk initialization is a destructive operation. Verify that the target VM disk is empty; do not perform initialization unless explicitly requested. 
+Disk initialization is a destructive operation. `guest/install.sh` refuses to proceed if the disk has existing partitions or signatures and requires explicit confirmation (`ERASE /dev/vda`).
 
 Do not use the `install` process as a means to re-apply configurations to an existing system.
 
 ### 4. SSH
 
-- [ ] Establish a connection path from the Mac to the guest (via a shared network or port forwarding restricted to `localhost`)
-- [ ] Register an SSH public key for the guest use
-- [ ] Provide a method to verify the SSH host key
-- [ ] Disable SSH root login and password-based authentication
+- [x] Establish a connection path from the Mac to the guest via UTM emulated networking with port forwarding restricted to `127.0.0.1`
+- [x] Register SSH public keys for the guest user from GitHub (`https://github.com/<user>.keys`) with interactive fingerprint approval
+- [x] Display the installed system's SSH host key fingerprint (`ssh_host_ed25519_key.pub`) during configuration
+- [x] Disable SSH root login, password authentication, and keyboard-interactive authentication (`AuthenticationMethods publickey`)
+- [x] Verify key-based SSH connectivity after first boot from disk
 - [ ] Implement `make ssh`
 
 ### 5. Provisioning
@@ -185,7 +204,10 @@ Make `guest/provision.sh` idempotent so that it can be applied repeatedly after 
 
 ## Design notes
 
-- Use the UUID assigned at the time of creation—rather than the name—to identify VMs.
+- Identify VMs by `VM_NAME` rather than a separately persisted UUID state file; `create-vm.applescript` skips creation if a VM with the same name already exists.
+- `host/install.sh` checks whether the VM still has a removable ISO drive attached and exits early (`Already installed`) if it has already been ejected.
+- `guest/install.sh` checks that the target disk has no partitions, mounts, or filesystem signatures and requires explicit interactive confirmation before wiping it.
+- SSH port forwarding is bound to `127.0.0.1` only; the installed system enforces public-key-only authentication (`PermitRootLogin no`, `PasswordAuthentication no`).
 - `destroy` deletes a stopped VM and its data after a confirmation step.
     - `clean` removes the cache and is separate from the deletion of a VM.
 - ISO files are downloaded to a temporary file and moved to the cache once verification is successful.
